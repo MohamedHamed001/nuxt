@@ -32,7 +32,14 @@ const reporter: DiagnosticReporter<{ method?: ConsoleMethod }> = (diagnostic, op
     consoleReporter(diagnostic, options)
   } else {
     // renders the same whether or not `console` is wrapped by the logger
-    logger[options?.method ?? 'warn'](formatter(diagnostic))
+    const method = options?.method ?? 'warn'
+    const message = formatter(diagnostic)
+    if (diagnostic.cause === undefined) {
+      logger[method](message)
+    } else {
+      // `%s` so that a `%` in the message is not read as a placeholder for the cause
+      logger[method]('%s', message, diagnostic.cause)
+    }
   }
   Object.defineProperty(diagnostic, reported, { value: true })
 }

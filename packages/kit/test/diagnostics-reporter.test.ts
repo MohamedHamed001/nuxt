@@ -1,4 +1,4 @@
-import { stripVTControlCharacters } from 'node:util'
+import { format, stripVTControlCharacters } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Diagnostic } from 'nostics'
 
@@ -25,6 +25,26 @@ describe('diagnostic reporters', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('Something happened.'))
     expect(stripVTControlCharacters(String(error.mock.calls[0]![0]))).toContain('fix: Fix it.')
     expect(consoleWarn).not.toHaveBeenCalled()
+  })
+
+  it('print the cause of a diagnostic', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    const { reporters } = await import('../src/diagnostics/_shared.ts')
+    // `%d` would be replaced by the cause if the text was used as a format string
+    const why = 'Could not compile 100%done.mjs.'
+
+    reporters[0](new Diagnostic({ code: 'NUXT_B0000', why, cause: new Error('boom') }), {})
+    reporters[0](new Diagnostic({ code: 'NUXT_B0000', why, cause: 'a thrown string' }), {})
+    reporters[0](new Diagnostic({ code: 'NUXT_B0000', why }), {})
+
+    const [withError, withString, withoutCause] = warn.mock.calls.map(call => format(...call))
+    expect(withError).toContain(why)
+    expect(withError).toContain('Error: boom')
+    expect(withString).toContain(why)
+    expect(withString).toContain('a thrown string')
+    expect(withoutCause).toContain(why)
+    expect(withoutCause).not.toContain('undefined')
   })
 
   it('mark a diagnostic as reported', async () => {
